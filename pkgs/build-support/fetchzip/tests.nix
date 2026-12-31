@@ -1,7 +1,11 @@
 {
+  lib,
+  stdenv,
+  callPackage,
   testers,
   fetchzip,
   runCommand,
+  zip,
   ...
 }:
 
@@ -29,4 +33,21 @@ in
     }";
     sha256 = "sha256-pQpattmS9VmO3ZIQUFn66az8GSmB4IvYhTTCFn6SUmo=";
   };
+}
+// lib.optionalAttrs stdenv.buildPlatform.isLinux {
+  caseConflicts =
+    let
+      inherit (callPackage ../lib/check-case-conflicts-test-helpers.nix { }) expectWarnings zipTree;
+      archive = runCommand "case-conflicts.zip" { nativeBuildInputs = [ zip ]; } ''
+        mkdir tree
+        (cd tree; ${zipTree.populate})
+        TZ=UTC find tree -exec touch -h -d '1980-01-01T00:00:00Z' {} +
+        TZ=UTC zip -X -qr "$out" tree
+      '';
+    in
+    expectWarnings { paths = zipTree.conflicts; } fetchzip {
+      name = "test-case-conflicts-fetchzip";
+      url = "file://${archive}";
+      inherit (zipTree) hash;
+    };
 }

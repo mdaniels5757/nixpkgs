@@ -1,5 +1,9 @@
 {
   lib,
+  stdenv,
+  buildPackages,
+  callPackage,
+  runCommand,
   testers,
   fetchurl,
   writeShellScriptBin,
@@ -11,6 +15,30 @@
   ...
 }:
 let
+  inherit (callPackage ../lib/check-case-conflicts-test-helpers.nix { })
+    expectWarnings
+    tree
+    ;
+
+  caseConflictFetchArgs =
+    let
+      archive = runCommand "case-conflicts.tar" { } ''
+        mkdir tree
+        (cd tree; ${tree.populate})
+        tar --sort=name --mtime=@0 --owner=0 --group=0 -cf "$out" tree
+      '';
+    in
+    {
+      url = "file://${archive}";
+      inherit (tree) hash;
+      recursiveHash = true;
+      downloadToTemp = true;
+      postFetch = ''
+        mkdir "$out"
+        tar -xf "$downloadedFile" --strip-components=1 -C "$out"
+      '';
+    };
+
   testFlagAppending =
     args:
     testers.invalidateFetcherByDrvHash
@@ -271,4 +299,45 @@ in
     '';
   });
 
+  caseConflictsSingleFile =
+    let
+      fetchWithFailingCheck =
+        args:
+        (fetchurl args).overrideAttrs {
+          checkCaseConflicts = builtins.toFile "unexpected-case-conflict-check.sh" ''
+            echo "The case conflict checker should not run for a single file" >&2
+            exit 1
+          '';
+        };
+    in
+    expectWarnings { paths = [ ]; } fetchWithFailingCheck {
+      name = "test-case-conflicts-single-file";
+      url = "file://${emptyFile}";
+      hash = emptyFile.outputHash;
+      recursiveHash = true;
+    };
+}
+// lib.optionalAttrs stdenv.buildPlatform.isLinux {
+  caseConflicts = expectWarnings { paths = tree.conflicts; } fetchurl (
+    caseConflictFetchArgs // { name = "test-case-conflicts-fetchurl"; }
+  );
+
+  caseConflictsSkipped =
+    expectWarnings
+      {
+        paths = [ ];
+        skipped = true;
+      }
+      fetchurl
+      (
+        caseConflictFetchArgs
+        // {
+          name = "test-case-conflicts-skipped";
+          nativeBuildInputs = [
+            (buildPackages.writeShellScriptBin "awk" ''
+              LC_ALL=C exec ${lib.getExe buildPackages.gawk} "$@"
+            '')
+          ];
+        }
+      );
 }

@@ -147,6 +147,7 @@ lib.makeOverridable (
 
           builder = ./builder.sh;
           fetcher = ./nix-prefetch-git;
+          checkCaseConflicts = ../lib/check-case-conflicts.sh;
 
           nativeBuildInputs = [
             git

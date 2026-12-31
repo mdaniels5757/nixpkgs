@@ -27,3 +27,5 @@ $SHELL $fetcher --builder --url "$url" --out "$out" --rev "$rev" --name "$name" 
   ${rootDir:+--root-dir "$rootDir"}
 
 runHook postFetch
+
+"$SHELL" "$checkCaseConflicts" "$out"

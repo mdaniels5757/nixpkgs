@@ -1,8 +1,11 @@
 {
   lib,
+  stdenv,
+  callPackage,
   runCommand,
   testers,
   fetchgit,
+  gitMinimal,
   nix-prefetch-git,
   jq,
   cacert,
@@ -371,4 +374,35 @@
       }
     );
   };
+}
+// lib.optionalAttrs stdenv.buildPlatform.isLinux {
+  caseConflicts =
+    let
+      inherit (callPackage ../lib/check-case-conflicts-test-helpers.nix { }) expectWarnings tree;
+      repository =
+        runCommand "case-conflicts.git"
+          {
+            nativeBuildInputs = [ gitMinimal ];
+            env = {
+              GIT_AUTHOR_DATE = "2000-01-01T00:00:00Z";
+              GIT_COMMITTER_DATE = "2000-01-01T00:00:00Z";
+            };
+          }
+          ''
+            mkdir tree
+            cd tree
+            git init --bare --initial-branch=main "$out"
+            export GIT_DIR="$out" GIT_WORK_TREE="$PWD"
+            ${tree.populate}
+            git add .
+            git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m Fixture
+          '';
+    in
+    expectWarnings { paths = tree.conflicts; } fetchgit {
+      name = "test-case-conflicts-fetchgit";
+      url = "file://${repository}";
+      rev = "refs/heads/main";
+      fetchSubmodules = false;
+      inherit (tree) hash;
+    };
 }

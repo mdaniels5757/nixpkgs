@@ -86,6 +86,10 @@ finish() {
         runHook postFetch
     fi
 
+    if [[ -n "${checkCaseConflicts-}" && -d "$out" ]]; then
+        "$SHELL" "$checkCaseConflicts" "$out"
+    fi
+
     exit 0
 }
 

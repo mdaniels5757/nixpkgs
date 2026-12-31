@@ -303,6 +303,9 @@ lib.extendMkDerivation {
 
       builder = ./builder.sh;
 
+      checkCaseConflicts =
+        if finalAttrs.outputHashMode == "recursive" then ../lib/check-case-conflicts.sh else null;
+
       nativeBuildInputs = defaultNativeBuildInputs ++ nativeBuildInputs;
 
       strictDeps = true;
